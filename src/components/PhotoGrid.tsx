@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { usePhotoStore } from "../store/usePhotoStore";
-import { OpenFolderButton } from "./OpenFolderButton";
-import type { Photo } from "../types";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Skeleton, Typography } from "pure-raw-ui";
+import { useEffect, useRef, useState } from "react";
+import { useElementWidth } from "../hooks/useElementWidth";
+import { usePhotoStore } from "../store/usePhotoStore";
+import type { Photo } from "../types";
+import { OpenFolderButton } from "./OpenFolderButton";
+
+const MIN_TILE = 160;
+const GAP = 4;
+const PADDING = 4;
 
 function Thumb({ file }: { file: File }) {
   const imgRef = useRef<HTMLImageElement>(null);
@@ -101,16 +107,71 @@ function EmptyState() {
   );
 }
 
+function VirtualGrid({ photos }: { photos: Photo[] }) {
+  "use no memo";
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(scrollRef);
+
+  const innerWidth = Math.max(0, width - PADDING * 2);
+  const columns = Math.max(
+    1,
+    Math.floor((innerWidth + GAP) / (MIN_TILE + GAP)),
+  );
+  const tileSize = (innerWidth - GAP * (columns - 1)) / columns;
+  const rowCount = Math.ceil(photos.length / columns);
+
+  const virtualizer = useVirtualizer({
+    count: rowCount,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => tileSize + GAP,
+    paddingStart: PADDING,
+    paddingEnd: PADDING,
+    overscan: 3,
+  });
+
+  useEffect(() => {
+    virtualizer.measure();
+  }, [tileSize, virtualizer]);
+
+  return (
+    <div ref={scrollRef} className="h-full overflow-auto">
+      {width > 0 && (
+        <div
+          className="relative w-full"
+          style={{ height: virtualizer.getTotalSize() }}
+        >
+          {virtualizer.getVirtualItems().map((row) => {
+            const start = row.index * columns;
+            const rowPhotos = photos.slice(start, start + columns);
+
+            return (
+              <div
+                key={row.key}
+                className="absolute top-0 grid"
+                style={{
+                  left: PADDING,
+                  right: PADDING,
+                  gap: GAP,
+                  gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+                  transform: `translateY(${row.start}px)`,
+                }}
+              >
+                {rowPhotos.map((photo) => (
+                  <PhotoTile key={photo.id} photo={photo} />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PhotoGrid() {
   const photos = usePhotoStore((state) => state.photos);
 
   if (photos.length === 0) return <EmptyState />;
 
-  return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-1 p-1">
-      {photos.map((photo) => (
-        <PhotoTile key={photo.id} photo={photo} />
-      ))}
-    </div>
-  );
+  return <VirtualGrid photos={photos} />;
 }
