@@ -1,10 +1,38 @@
+import { usePhotoStore } from "./store/usePhotoStore";
+import { OpenFolderButton } from "./components/OpenFolderButton";
+import { PhotoGrid } from "./components/PhotoGrid";
 import { Typography } from "pure-raw-ui";
-import "./App.css";
 
 function App() {
+  const count = usePhotoStore((state) => state.photos.length);
+
   return (
-    <div className="min-h-screen bg-neutral-950">
-      <Typography variant="header1">cull - winnow</Typography>
+    <div className="flex h-screen flex-col">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/80 px-5 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <h1 className="text-base font-semibold tracking-tight">Cull</h1>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {count > 0 && (
+            <span className="rounded-full bg-zinc-800/80 px-2.5 py-1 tabular-nums">
+              <Typography
+                as="span"
+                variant="caption"
+                weight="medium"
+                color="inherit"
+              >
+                {count.toLocaleString()} photos
+              </Typography>
+            </span>
+          )}
+          <OpenFolderButton />
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-auto">
+        <PhotoGrid />
+      </main>
     </div>
   );
 }

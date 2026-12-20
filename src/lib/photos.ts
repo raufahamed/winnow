@@ -1,0 +1,32 @@
+import type { Photo } from "../types";
+
+// Supported image extensions (case-insensitive).
+const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
+
+/**  Converts the selected files into Photo objects. */
+export function filesToPhotos(files: FileList): Photo[] {
+  return (
+    Array.from(files)
+      // Keep only files with supported image extensions.
+      .filter((file) => IMAGE_EXT.test(file.name))
+
+      // Convert each File into our Photo object structure.
+      .map((file) => {
+        // Use the folder path if available; otherwise, use the filename.
+        const path = file.webkitRelativePath || file.name;
+
+        return {
+          // Create a unique-looking ID using the path and file metadata.
+          id: `${path}-${file.size}-${file.lastModified}`,
+          file,
+          name: file.name,
+          path,
+        };
+      })
+
+      // Sort photos by path, using numeric sorting for filenames.
+      .sort((a, b) =>
+        a.path.localeCompare(b.path, undefined, { numeric: true }),
+      )
+  );
+}
