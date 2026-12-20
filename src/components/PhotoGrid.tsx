@@ -106,42 +106,74 @@ function EmptyState() {
     </div>
   );
 }
-
 function VirtualGrid({ photos }: { photos: Photo[] }) {
   "use no memo";
+
+  // Reference to the scrollable container.
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Get the container's current width. Updates when the container resizes.
   const width = useElementWidth(scrollRef);
 
+  // Remove left and right padding to get the actual space available for tiles.
   const innerWidth = Math.max(0, width - PADDING * 2);
+
+  // Calculate how many columns can fit while keeping each tile at least MIN_TILE wide.
+  // Add GAP because the number of gaps is always one less than the number of columns.
   const columns = Math.max(
     1,
     Math.floor((innerWidth + GAP) / (MIN_TILE + GAP)),
   );
+
+  // Divide the remaining space equally between all columns after accounting for gaps.
   const tileSize = (innerWidth - GAP * (columns - 1)) / columns;
+
+  // Calculate how many rows are needed to display all photos.
+  // Math.ceil ensures the last row has enough space for any remaining photos.
   const rowCount = Math.ceil(photos.length / columns);
 
+  // Configure TanStack Virtual to virtualize rows instead of individual photos.
   const virtualizer = useVirtualizer({
     count: rowCount,
+
+    // Tell the virtualizer which element is responsible for scrolling.
     getScrollElement: () => scrollRef.current,
+
+    // Tiles are square, so row height is tile width + vertical gap.
     estimateSize: () => tileSize + GAP,
+
+    // Add spacing at the top and bottom of the virtual list.
     paddingStart: PADDING,
     paddingEnd: PADDING,
+
+    // Render a few extra rows outside the visible area for smoother scrolling.
     overscan: 3,
   });
 
+  // Recalculate row measurements whenever the tile size changes.
+  // This is necessary because resizing the container can change tile dimensions.
   useEffect(() => {
     virtualizer.measure();
   }, [tileSize, virtualizer]);
 
   return (
+    // Main scrollable container.
     <div ref={scrollRef} className="h-full overflow-auto">
+      {/* Wait until the container width is measured before rendering the grid. */}
       {width > 0 && (
+        // This container represents the full height of the grid,
+        // even though only a small number of rows are actually rendered.
         <div
           className="relative w-full"
           style={{ height: virtualizer.getTotalSize() }}
         >
+          {/* Get and render only the rows currently needed by the virtualizer. */}
           {virtualizer.getVirtualItems().map((row) => {
+            // Find the first photo index belonging to this row.
+            // Example: row 2 with 5 columns starts at photo index 10.
             const start = row.index * columns;
+
+            // Extract only the photos that belong to this row.
             const rowPhotos = photos.slice(start, start + columns);
 
             return (
@@ -149,13 +181,21 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
                 key={row.key}
                 className="absolute top-0 grid"
                 style={{
+                  // Keep the grid inside the left and right padding.
                   left: PADDING,
                   right: PADDING,
+
+                  // Space between photo tiles.
                   gap: GAP,
+
+                  // Create equal-width columns based on the calculated column count.
                   gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+
+                  // Position this row at its calculated vertical position.
                   transform: `translateY(${row.start}px)`,
                 }}
               >
+                {/* Render the photo tiles belonging to this row. */}
                 {rowPhotos.map((photo) => (
                   <PhotoTile key={photo.id} photo={photo} />
                 ))}
@@ -167,7 +207,6 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
     </div>
   );
 }
-
 export function PhotoGrid() {
   const photos = usePhotoStore((state) => state.photos);
 
