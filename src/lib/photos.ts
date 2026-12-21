@@ -3,6 +3,10 @@ import type { Photo } from "../types";
 // Supported image extensions (case-insensitive).
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 
+// Built once and reused for every comparison.
+// numeric: true → "IMG_2" sorts before "IMG_10".
+const byPath = new Intl.Collator(undefined, { numeric: true });
+
 /**  Converts the selected files into Photo objects. */
 export function filesToPhotos(files: FileList): Photo[] {
   return (
@@ -17,7 +21,7 @@ export function filesToPhotos(files: FileList): Photo[] {
 
         return {
           // Create a unique-looking ID using the path and file metadata.
-          id: `${path}-${file.size}-${file.lastModified}`,
+          id: path,
           file,
           name: file.name,
           path,
@@ -25,9 +29,7 @@ export function filesToPhotos(files: FileList): Photo[] {
       })
 
       // Sort photos by path, using numeric sorting for filenames.
-      .sort((a, b) =>
-        a.path.localeCompare(b.path, undefined, { numeric: true }),
-      )
+      .sort((a, b) => byPath.compare(a.path, b.path))
   );
 }
 
