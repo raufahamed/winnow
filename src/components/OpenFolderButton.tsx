@@ -1,6 +1,7 @@
 import type { ChangeEvent } from "react";
 import { setPhotos } from "../store/actions";
 import { filesToPhotos, multiplyPhotos } from "../lib/photos";
+import { toast } from "pure-raw-ui";
 
 export function OpenFolderButton() {
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
@@ -11,6 +12,12 @@ export function OpenFolderButton() {
       new URLSearchParams(location.search).get("stress") ?? 1,
     );
     setPhotos(multiplyPhotos(filesToPhotos(files), stress));
+    toast({
+      message: "imported the images successfully!!",
+      type: "success",
+      duration: 3000,
+      position: "bottom-center",
+    });
     e.target.value = "";
   }
 

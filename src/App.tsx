@@ -2,8 +2,9 @@ import { usePhotoStore } from "./store/usePhotoStore";
 import { OpenFolderButton } from "./components/OpenFolderButton";
 import { PhotoGrid } from "./components/PhotoGrid";
 import { FilterMenu } from "./components/FilterMenu";
-import { Typography } from "pure-raw-ui";
+import { ToastContainer, Typography } from "pure-raw-ui";
 import { selectVisiblePhotos } from "./store/selector";
+import { ExportButton } from "./components/ExportButton";
 
 function App() {
   const total = usePhotoStore((state) => state.photos.length);
@@ -31,6 +32,7 @@ function App() {
                 </Typography>
               </span>
               <FilterMenu />
+              <ExportButton />
             </>
           )}
           <OpenFolderButton />
@@ -40,6 +42,7 @@ function App() {
       <main className="flex-1 overflow-auto">
         <PhotoGrid />
       </main>
+      <ToastContainer />
     </div>
   );
 }

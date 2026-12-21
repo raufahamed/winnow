@@ -5,6 +5,7 @@ import {
   moveFocus,
   setFocus,
 } from "../store/actions";
+import { toast } from "pure-raw-ui";
 
 export function useCullKeys(columns: number) {
   useEffect(() => {
@@ -23,7 +24,7 @@ export function useCullKeys(columns: number) {
         return;
       }
 
-      if (typing?.closest("[role=menu]")) return;
+      if (typing?.closest('[role="menu"],[role="dialog"]')) return;
 
       switch (e.key.toLowerCase()) {
         case "arrowright":
@@ -48,13 +49,31 @@ export function useCullKeys(columns: number) {
         // mark then jump to the next photo (fast culling flow)
         case "p":
           markAndAdvance("pick");
+          toast({
+            message: "marked the image as picked",
+            type: "success",
+            duration: 2000,
+            position: "bottom-center",
+          });
 
           break;
         case "x":
           markAndAdvance("reject");
+          toast({
+            message: "marked the image as rejected",
+            type: "error",
+            duration: 2000,
+            position: "bottom-center",
+          });
           break;
         case "u":
           markFocused(null);
+          toast({
+            message: "marked the image as unmarked",
+            type: "success",
+            duration: 2000,
+            position: "bottom-center",
+          });
           break;
 
         default:
