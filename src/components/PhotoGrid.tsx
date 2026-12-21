@@ -11,6 +11,8 @@ const GAP = 4;
 const PADDING = 4;
 
 import { useThumbnail } from "../hooks/useThumbnail";
+import { useCullKeys } from "../hooks/useCullKey";
+import { setFocus } from "../store/actions";
 
 function Thumb({ photo }: { photo: Photo }) {
   const url = useThumbnail(photo);
@@ -38,9 +40,24 @@ function Thumb({ photo }: { photo: Photo }) {
   );
 }
 
-function PhotoTile({ photo }: { photo: Photo }) {
+function PhotoTile({ photo, index }: { photo: Photo; index: number }) {
+  const isFocused = usePhotoStore((state) => state.focusedIndex === index);
+  const statuses = usePhotoStore((state) => state.statuses);
+  const status = statuses[photo.id];
+
+  let statusClass = "bg-zinc-400";
+
+  if (status === "pick") {
+    statusClass = "bg-green-500";
+  } else if (status === "reject") {
+    statusClass = "bg-red-500";
+  }
+
   return (
-    <div className="group flex aspect-square flex-col gap-2 overflow-hidden rounded bg-zinc-900 p-2 transition-colors duration-150 hover:bg-zinc-800">
+    <div
+      onClick={() => setFocus(index)}
+      className={`group flex aspect-square flex-col gap-2 overflow-hidden rounded bg-zinc-900 p-2 transition-colors duration-150 hover:bg-zinc-800  ${isFocused ? "ring-2 ring-zinc-500 ring-inset" : ""}`}
+    >
       <Typography
         variant="caption"
         weight="medium"
@@ -53,6 +70,9 @@ function PhotoTile({ photo }: { photo: Photo }) {
       <div className="relative min-h-0 flex-1">
         <Thumb photo={photo} />
       </div>
+      <div
+        className={`h-1 w-3/4 shrink-0 self-center rounded-full transition-colors ${statusClass}`}
+      />
     </div>
   );
 }
@@ -145,6 +165,20 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
     virtualizer.measure();
   }, [tileSize, virtualizer]);
 
+  // enable keyboard shortcuts
+  useCullKeys(columns);
+
+  // when the cursor moves , scroll its row into view
+  // subscribe() runs outside react -> the grid does not re-render on every keypress
+
+  useEffect(() => {
+    return usePhotoStore.subscribe((state, prev) => {
+      if (state.focusedIndex === prev.focusedIndex) return;
+      const row = Math.floor(state.focusedIndex / columns);
+      virtualizer.scrollToIndex(row); // align "auto": only scrolls if the row is off-screen
+    });
+  }, [columns, virtualizer]);
+
   return (
     // Main scrollable container.
     <div ref={scrollRef} className="h-full overflow-auto">
@@ -185,8 +219,12 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
                 }}
               >
                 {/* Render the photo tiles belonging to this row. */}
-                {rowPhotos.map((photo) => (
-                  <PhotoTile key={photo.id} photo={photo} />
+                {rowPhotos.map((photo, index) => (
+                  <PhotoTile
+                    key={photo.id}
+                    photo={photo}
+                    index={start + index}
+                  />
                 ))}
               </div>
             );

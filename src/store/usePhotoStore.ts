@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 interface PhotoState {
   photos: Photo[];
   statuses: Record<string, Status>;
+  focusedIndex: number;
 }
 
 export const usePhotoStore = create<PhotoState>()(
@@ -12,6 +13,7 @@ export const usePhotoStore = create<PhotoState>()(
     (): PhotoState => ({
       photos: [],
       statuses: {},
+      focusedIndex: 0,
     }),
     {
       name: "cull-store",
