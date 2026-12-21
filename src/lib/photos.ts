@@ -30,3 +30,11 @@ export function filesToPhotos(files: FileList): Photo[] {
       )
   );
 }
+
+/** for testing  */
+export function multiplyPhotos(photos: Photo[], times: number): Photo[] {
+  if (times <= 1) return photos;
+  return Array.from({ length: times }, (_, i) =>
+    photos.map((p) => ({ ...p, id: `${p.id}#${i}` })),
+  ).flat();
+}

@@ -6,3 +6,14 @@ export interface Photo {
   name: string;
   path: string;
 }
+
+export interface ThumbJob {
+  id: string;
+  file: File;
+}
+
+export interface ThumbResult {
+  id: string;
+  blob?: Blob;
+  error?: string;
+}

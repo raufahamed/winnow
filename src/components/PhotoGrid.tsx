@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Skeleton, Typography } from "pure-raw-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { usePhotoStore } from "../store/usePhotoStore";
 import type { Photo } from "../types";
@@ -10,42 +10,31 @@ const MIN_TILE = 160;
 const GAP = 4;
 const PADDING = 4;
 
-function Thumb({ file }: { file: File }) {
-  const imgRef = useRef<HTMLImageElement>(null);
-  const [loaded, setLoaded] = useState(false);
+import { useThumbnail } from "../hooks/useThumbnail";
 
-  useEffect(() => {
-    const img = imgRef.current;
-    if (!img) return;
-    const objectUrl = URL.createObjectURL(file);
-    img.src = objectUrl;
-    return () => {
-      img.removeAttribute("src");
-      URL.revokeObjectURL(objectUrl);
-    };
-  }, [file]);
+function Thumb({ photo }: { photo: Photo }) {
+  const url = useThumbnail(photo);
+
+  if (!url) {
+    return (
+      <div className="absolute inset-0 flex">
+        <Skeleton
+          variant="rectangular"
+          animation="wave"
+          width="100%"
+          height="100%"
+        />
+      </div>
+    );
+  }
 
   return (
-    <>
-      {!loaded && (
-        <div className="absolute inset-0 flex">
-          <Skeleton
-            variant="rectangular"
-            animation="pulse"
-            width="100%"
-            height="100%"
-          />
-        </div>
-      )}
-      <img
-        ref={imgRef}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        onLoad={() => setLoaded(true)}
-        className={`h-full w-full object-cover`}
-      />
-    </>
+    <img
+      src={url}
+      alt=""
+      decoding="async"
+      className="h-full w-full object-cover"
+    />
   );
 }
 
@@ -62,7 +51,7 @@ function PhotoTile({ photo }: { photo: Photo }) {
       </Typography>
 
       <div className="relative min-h-0 flex-1">
-        <Thumb file={photo.file} />
+        <Thumb photo={photo} />
       </div>
     </div>
   );

@@ -1,12 +1,16 @@
 import type { ChangeEvent } from "react";
 import { setPhotos } from "../store/actions";
-import { filesToPhotos } from "../lib/photos";
+import { filesToPhotos, multiplyPhotos } from "../lib/photos";
 
 export function OpenFolderButton() {
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files) return;
-    setPhotos(filesToPhotos(files));
+    //  to just test we are doing this
+    const stress = Number(
+      new URLSearchParams(location.search).get("stress") ?? 1,
+    );
+    setPhotos(multiplyPhotos(filesToPhotos(files), stress));
     e.target.value = "";
   }
 

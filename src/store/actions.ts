@@ -1,7 +1,9 @@
+import { clearThumbnails } from "../lib/thumbnail";
 import type { Photo, Status } from "../types";
 import { usePhotoStore } from "./usePhotoStore";
 
 export const setPhotos = (photos: Photo[]) => {
+  clearThumbnails();
   usePhotoStore.setState({ photos });
 };
 
