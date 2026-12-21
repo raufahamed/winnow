@@ -1,5 +1,6 @@
 import { clearThumbnails } from "../lib/thumbnail";
-import type { Photo, Status } from "../types";
+import type { Filter, Photo, Status } from "../types";
+import { selectVisiblePhotos } from "./selector";
 import { usePhotoStore } from "./usePhotoStore";
 
 export const setPhotos = (photos: Photo[]) => {
@@ -21,12 +22,20 @@ export const clearStatus = (id: string) => {
   });
 };
 
+export const setFilter = (filter: Filter) => {
+  usePhotoStore.setState({ filter, focusedIndex: 0 });
+};
+
 /** Put the cursor on an exact index, kept inside the list. */
 export const setFocus = (index: number) => {
   usePhotoStore.setState((state) => {
-    if (state.photos.length === 0) return state;
-    const last = state.photos.length - 1;
-    return { focusedIndex: Math.min(Math.max(index, 0), last) };
+    const { length: count } = selectVisiblePhotos(state);
+
+    if (count === 0) return { focusedIndex: 0 };
+
+    const focusedIndex = Math.min(Math.max(index, 0), count - 1);
+
+    return { focusedIndex };
   });
 };
 
@@ -37,11 +46,26 @@ export const moveFocus = (delta: number) => {
 };
 
 export const markFocused = (status: Status | null) => {
-  const { photos, focusedIndex } = usePhotoStore.getState();
-
-  const photo = photos[focusedIndex];
+  const state = usePhotoStore.getState();
+  const focusedIndex = usePhotoStore.getState().focusedIndex;
+  const photo = selectVisiblePhotos(state)[focusedIndex];
   if (!photo) return;
 
   if (status) setStatus(photo.id, status);
   else clearStatus(photo.id);
+
+  // The photo may have left the list (e.g. pressing U in "Picked"),
+  // so pull the cursor back inside if it's now past the end.
+  setFocus(focusedIndex);
+};
+
+/** Mark , then go to the next photo */
+export const markAndAdvance = (status: Status) => {
+  const before = selectVisiblePhotos(usePhotoStore.getState()).length;
+  markFocused(status);
+  const after = selectVisiblePhotos(usePhotoStore.getState()).length;
+
+  //If the photo disappeared from the filtered list, the next photo has
+  // already slid into the cursor's spot, so don't move.
+  if (after === before) moveFocus(1);
 };

@@ -13,6 +13,7 @@ const PADDING = 4;
 import { useThumbnail } from "../hooks/useThumbnail";
 import { useCullKeys } from "../hooks/useCullKey";
 import { setFocus } from "../store/actions";
+import { selectVisiblePhotos } from "../store/selector";
 
 function Thumb({ photo }: { photo: Photo }) {
   const url = useThumbnail(photo);
@@ -42,8 +43,7 @@ function Thumb({ photo }: { photo: Photo }) {
 
 function PhotoTile({ photo, index }: { photo: Photo; index: number }) {
   const isFocused = usePhotoStore((state) => state.focusedIndex === index);
-  const statuses = usePhotoStore((state) => state.statuses);
-  const status = statuses[photo.id];
+  const status = usePhotoStore((state) => state.statuses)[photo.id];
 
   let statusClass = "bg-zinc-400";
 
@@ -170,12 +170,21 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
 
   // when the cursor moves , scroll its row into view
   // subscribe() runs outside react -> the grid does not re-render on every keypress
-
   useEffect(() => {
+    // Listen to store changes without subscribing the component
+    // to the entire state for rendering.
     return usePhotoStore.subscribe((state, prev) => {
+      // Scroll to the top whenever the selected filter changes.
+      if (state.filter !== prev.filter) {
+        virtualizer.scrollToOffset(0);
+        return;
+      }
+      // Avoid unnecessary scrolling if the focused index hasn't changed.
       if (state.focusedIndex === prev.focusedIndex) return;
-      const row = Math.floor(state.focusedIndex / columns);
-      virtualizer.scrollToIndex(row); // align "auto": only scrolls if the row is off-screen
+      // Convert the focused photo index into its corresponding row index.
+      const rowIndex = Math.floor(state.focusedIndex / columns);
+      // Scroll to the row containing the focused photo.
+      virtualizer.scrollToIndex(rowIndex);
     });
   }, [columns, virtualizer]);
 
@@ -235,9 +244,20 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
   );
 }
 export function PhotoGrid() {
-  const photos = usePhotoStore((state) => state.photos);
+  const total = usePhotoStore((state) => state.photos).length;
 
-  if (photos.length === 0) return <EmptyState />;
+  const photos = usePhotoStore(selectVisiblePhotos);
 
+  if (total === 0) return <EmptyState />;
+
+  if (photos.length === 0) {
+    return (
+      <div className="grid h-full place-items-center">
+        <Typography variant="body2" color="secondary">
+          No photos match this filter.
+        </Typography>
+      </div>
+    );
+  }
   return <VirtualGrid photos={photos} />;
 }

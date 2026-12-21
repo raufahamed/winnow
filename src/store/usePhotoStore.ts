@@ -1,12 +1,6 @@
 import { create } from "zustand";
-import type { Photo, Status } from "../types";
 import { persist } from "zustand/middleware";
-
-interface PhotoState {
-  photos: Photo[];
-  statuses: Record<string, Status>;
-  focusedIndex: number;
-}
+import type { PhotoState } from "../types";
 
 export const usePhotoStore = create<PhotoState>()(
   persist(
@@ -14,6 +8,7 @@ export const usePhotoStore = create<PhotoState>()(
       photos: [],
       statuses: {},
       focusedIndex: 0,
+      filter: "all",
     }),
     {
       name: "cull-store",

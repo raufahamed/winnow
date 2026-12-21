@@ -1,5 +1,10 @@
 import { useEffect } from "react";
-import { markFocused, moveFocus, setFocus } from "../store/actions";
+import {
+  markAndAdvance,
+  markFocused,
+  moveFocus,
+  setFocus,
+} from "../store/actions";
 
 export function useCullKeys(columns: number) {
   useEffect(() => {
@@ -17,6 +22,8 @@ export function useCullKeys(columns: number) {
       ) {
         return;
       }
+
+      if (typing?.closest("[role=menu]")) return;
 
       switch (e.key.toLowerCase()) {
         case "arrowright":
@@ -40,12 +47,11 @@ export function useCullKeys(columns: number) {
 
         // mark then jump to the next photo (fast culling flow)
         case "p":
-          markFocused("pick");
-          moveFocus(1);
+          markAndAdvance("pick");
+
           break;
         case "x":
-          markFocused("reject");
-          moveFocus(1);
+          markAndAdvance("reject");
           break;
         case "u":
           markFocused(null);
