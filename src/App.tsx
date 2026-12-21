@@ -13,7 +13,9 @@ function App() {
     <div className="flex h-screen flex-col">
       <header className="relative z-20 flex h-14 shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/80 px-5 backdrop-blur">
         <div className="flex items-center gap-2">
-          <h1 className="text-base font-semibold tracking-tight">Cull</h1>
+          <h1 className="text-base font-semibold tracking-tight">
+            Winnow/cull
+          </h1>
         </div>
 
         <div className="flex items-center gap-3">
