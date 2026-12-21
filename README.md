@@ -1,78 +1,71 @@
-# React + TypeScript + Vite
+# Winnow
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A fast, keyboard-driven photo culling app that runs entirely in the browser. Open a folder of photos, mark each one as **picked** or **rejected**, then export the groups you want into subfolders.
 
-Currently, two official plugins are available:
+Photos never leave your device: nothing is uploaded.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Open a whole folder:** JPEG, PNG and WebP, including subfolders, sorted naturally (`IMG_2` before `IMG_10`).
+- **Handles thousands of photos:** the grid is virtualized, so only the rows on screen are rendered.
+- **Off-thread thumbnails:** a pool of Web Workers decodes and resizes images, with caching and cancellation for tiles scrolled out of view.
+- **Keyboard culling:** move with the arrow keys, mark with a single key, and jump to the next photo automatically.
+- **Filters with live counts:** All / Picked / Rejected / Unmarked.
+- **Export by group:** choose any mix of Picked, Rejected and Unmarked. Each group is copied into its own subfolder (`picked/`, `rejected/`, `unmarked/`) inside a folder you choose. Files are copied byte-for-byte, so EXIF data is kept.
+- **Marks persist** across reloads.
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Keyboard shortcuts
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+| Key | Action |
+| --- | --- |
+| `←` `→` | Previous / next photo |
+| `↑` `↓` | Photo above / below |
+| `Home` / `End` | First / last photo |
+| `P` | Pick, then move to the next photo |
+| `X` | Reject, then move to the next photo |
+| `U` | Unmark |
 
-## Expanding the ESLint configuration
+Shortcuts are ignored while a menu or dialog is open, or while typing in a text field.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Browser support
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Feature | Chrome / Edge | Firefox / Safari |
+| --- | --- | --- |
+| Open, view, cull, filter | ✅ | ✅ |
+| Export to folder | ✅ | ❌ (needs the File System Access API) |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Getting started
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Requires Node.js 20.19+ or 22.12+ (Vite 8).
 
+```bash
+npm install
+npm run dev       # start the dev server at http://localhost:5173
+npm run build     # type-check and build for production
+npm run preview   # serve the production build
+npm run lint      # run ESLint
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Tech stack
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+React 19 (with React Compiler), TypeScript, Vite, Tailwind CSS v4, Zustand, TanStack Virtual and pure-raw-ui.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Project structure
 
 ```
+src/
+  components/   UI: PhotoGrid, FilterMenu, ExportButton, OpenFolderButton
+  hooks/        useCullKeys (shortcuts), useThumbnail, useElementWidth
+  lib/          photos (import), thumbnail (worker pool), export
+  store/        Zustand store, actions and memoized selectors
+  workers/      thumbnail.worker.ts (decode + resize off the main thread)
+```
+
+## Roadmap
+
+- Move persistence from localStorage to IndexedDB.
+
+## Notes
+
+- Photos are identified by their path inside the opened folder. Two different folders with the same name and the same file names will share marks.
+- `?stress=N` in the URL duplicates the loaded photos N times, for performance testing.
