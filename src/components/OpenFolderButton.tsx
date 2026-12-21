@@ -22,7 +22,7 @@ export function OpenFolderButton() {
   }
 
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-100 px-3.5 py-2 text-sm font-medium text-zinc-900 shadow-sm transition-colors hover:bg-white focus-within:ring-2 focus-within:ring-emerald-400 focus-within:ring-offset-2 focus-within:ring-offset-zinc-950">
+    <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-zinc-100 px-2.5 py-2 text-sm font-medium text-zinc-900 shadow-sm transition-colors hover:bg-white focus-within:ring-2 focus-within:ring-emerald-400 focus-within:ring-offset-2 focus-within:ring-offset-zinc-950 sm:px-3.5">
       <svg
         viewBox="0 0 20 20"
         fill="currentColor"
@@ -31,7 +31,7 @@ export function OpenFolderButton() {
       >
         <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4.38a1.5 1.5 0 0 1 1.06.44L10.5 6h6A1.5 1.5 0 0 1 18 7.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5v-9Z" />
       </svg>
-      Open folder
+      <span className="sr-only sm:not-sr-only">Open folder</span>
       <input
         type="file"
         multiple
