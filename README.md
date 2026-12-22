@@ -4,6 +4,12 @@ A fast, keyboard-driven photo culling app that runs entirely in the browser. Ope
 
 Photos never leave your device: nothing is uploaded.
 
+![Winnow demo](docs/winnow-demo.gif)
+
+| Filter | Export | Mobile |
+| --- | --- | --- |
+| ![Filtering photos by mark](docs/winnow-filter.jpg) | ![Exporting groups to subfolders](docs/winnow-export.jpg) | ![Pick and reject buttons on mobile](docs/winnow-mobile.jpg) |
+
 **Live demo:** https://raufahamed.github.io/winnow/
 
 ## Features
@@ -18,6 +24,8 @@ Photos never leave your device: nothing is uploaded.
 - **Sample photos:** no folder handy? Load 30 built-in photos, or a 3,000-photo stress test (the same 30 repeated 100 times).
 - **Touch friendly:** on small screens each tile gets its own Pick / Reject buttons, so you can cull without a keyboard.
 - **Performance panel:** opens after every import and shows live numbers measured during it: files indexed, time to first thumbnail, average time per thumbnail, thumbnails made and worker pool size. A built-in benchmark runs the same 8 photos with and without workers to show the speed-up.
+
+![Performance panel with import timings and the worker benchmark](docs/winnow-perf.png)
 
 ## Keyboard shortcuts
 
