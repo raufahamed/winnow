@@ -1,6 +1,10 @@
 import type { ChangeEvent } from "react";
 import { setPhotos } from "../store/actions";
-import { filesToPhotos, multiplyPhotos } from "../lib/photos";
+import {
+  filesToPhotos,
+  isSupportedImage,
+  multiplyPhotos,
+} from "../lib/photos";
 import { toast } from "pure-raw-ui";
 import { endImport, startImport } from "../store/usePerfStore";
 
@@ -8,6 +12,23 @@ export function OpenFolderButton() {
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files) return;
+
+    // Count what we can't show (RAW, HEIC, sidecars...) so we can say so.
+    const supported = Array.from(files).filter(isSupportedImage).length;
+    const skipped = files.length - supported;
+
+    // Nothing usable: keep the current photos and tell the user why.
+    if (supported === 0) {
+      toast({
+        message:
+          "No supported images found. Only JPEG, PNG and WebP work for now (RAW isn't supported yet).",
+        type: "error",
+        duration: 5000,
+        position: "bottom-center",
+      });
+      e.target.value = "";
+      return;
+    }
 
     // Start the perf stopwatch (and reset the numbers from the last import).
     startImport();
@@ -21,12 +42,23 @@ export function OpenFolderButton() {
 
     // Stop the stopwatch: this is how long reading and sorting the files took.
     endImport(photos.length);
-    toast({
-      message: "imported the images successfully!!",
-      type: "success",
-      duration: 3000,
-      position: "bottom-center",
-    });
+    toast(
+      skipped > 0
+        ? {
+            message: `Imported ${supported} images. Skipped ${skipped} unsupported ${
+              skipped === 1 ? "file" : "files"
+            } (RAW isn't supported yet).`,
+            type: "warning",
+            duration: 5000,
+            position: "bottom-center",
+          }
+        : {
+            message: "imported the images successfully!!",
+            type: "success",
+            duration: 3000,
+            position: "bottom-center",
+          },
+    );
     e.target.value = "";
   }
 

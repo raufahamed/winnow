@@ -3,6 +3,11 @@ import type { Photo } from "../types";
 // Supported image extensions (case-insensitive).
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 
+/** True if we can show this file (RAW, HEIC, etc. are not supported yet). */
+export function isSupportedImage(file: File) {
+  return IMAGE_EXT.test(file.name);
+}
+
 // Built once and reused for every comparison.
 // numeric: true → "IMG_2" sorts before "IMG_10".
 const byPath = new Intl.Collator(undefined, { numeric: true });
@@ -12,7 +17,7 @@ export function filesToPhotos(files: FileList): Photo[] {
   return (
     Array.from(files)
       // Keep only files with supported image extensions.
-      .filter((file) => IMAGE_EXT.test(file.name))
+      .filter(isSupportedImage)
 
       // Convert each File into our Photo object structure.
       .map((file) => {
