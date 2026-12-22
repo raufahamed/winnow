@@ -7,12 +7,13 @@ import { selectVisiblePhotos } from "./store/selector";
 import { ExportButton } from "./components/ExportButton";
 import { InfoPopover } from "./components/InfoPopover";
 import { PerfModal } from "./components/PerfModal";
+import { MobileCullBar } from "./components/MobileCullBar";
 
 function App() {
   const total = usePhotoStore((state) => state.photos.length);
   const visible = usePhotoStore((state) => selectVisiblePhotos(state).length);
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-950/80 px-3 backdrop-blur sm:px-5">
         <h1 className="min-w-0 truncate text-base font-semibold tracking-tight">
           Winnow<span className="max-sm:hidden">/cull</span>
@@ -49,6 +50,8 @@ function App() {
       <main className="flex-1 overflow-auto">
         <PhotoGrid />
       </main>
+      {/* Pick / Reject buttons for phones (no keyboard there). */}
+      {total > 0 && <MobileCullBar />}
       <ToastContainer />
     </div>
   );
