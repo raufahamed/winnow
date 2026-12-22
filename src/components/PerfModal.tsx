@@ -38,13 +38,26 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
     <div className="rounded-xl bg-zinc-800/50 p-3 ring-1 ring-white/10">
       <div className="text-xs text-zinc-400">{label}</div>
       <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">
         {value}
       </div>
+      {hint && (
+        <div className="mt-1 text-[11px] leading-snug text-zinc-500">
+          {hint}
+        </div>
+      )}
     </div>
   );
 }
@@ -264,14 +277,31 @@ export function PerfModal() {
               <SectionTitle>Live</SectionTitle>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Stat label="Photos imported" value={fmtNum(total)} />
-                <Stat label="Files indexed" value={fmtMs(perf.importMs)} />
+                <Stat
+                  label="Files indexed"
+                  value={fmtMs(perf.importMs)}
+                  hint="Turning the files into a sorted photo list"
+                />
                 <Stat
                   label="First thumbnail"
                   value={fmtMs(perf.firstThumbMs)}
+                  hint="From import start to the first preview ready"
                 />
-                <Stat label="Avg per thumbnail" value={fmtMs(avgThumbMs)} />
-                <Stat label="Thumbnails made" value={fmtNum(perf.done)} />
-                <Stat label="Worker pool" value={`${POOL_SIZE} workers`} />
+                <Stat
+                  label="Avg per thumbnail"
+                  value={fmtMs(avgThumbMs)}
+                  hint="Decode, resize and encode one photo in a worker"
+                />
+                <Stat
+                  label="Thumbnails made"
+                  value={fmtNum(perf.done)}
+                  hint="Only for tiles that came into view"
+                />
+                <Stat
+                  label="Worker pool"
+                  value={`${POOL_SIZE} workers`}
+                  hint="Running in parallel, off the main thread"
+                />
               </div>
             </section>
 
