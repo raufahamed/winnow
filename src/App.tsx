@@ -5,6 +5,7 @@ import { FilterMenu } from "./components/FilterMenu";
 import { ToastContainer, Typography } from "pure-raw-ui";
 import { selectVisiblePhotos } from "./store/selector";
 import { ExportButton } from "./components/ExportButton";
+import { InfoPopover } from "./components/InfoPopover";
 
 function App() {
   const total = usePhotoStore((state) => state.photos.length);
@@ -19,6 +20,8 @@ function App() {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {total > 0 && (
             <>
+              <InfoPopover />
+
               <span className="whitespace-nowrap rounded-full bg-zinc-800/80 px-2.5 py-1 tabular-nums">
                 <Typography
                   as="span"
