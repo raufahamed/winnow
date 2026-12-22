@@ -1,9 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Skeleton, Typography } from "pure-raw-ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { usePhotoStore } from "../store/usePhotoStore";
-import type { Photo } from "../types";
+import type { Photo, Status } from "../types";
 
 const MIN_TILE = 160;
 const MAX_COLUMNS = 5;
@@ -12,7 +12,7 @@ const PADDING = 4;
 
 import { useThumbnail } from "../hooks/useThumbnail";
 import { useCullKeys } from "../hooks/useCullKey";
-import { setFocus } from "../store/actions";
+import { markAndAdvance, setFocus } from "../store/actions";
 import { selectVisiblePhotos } from "../store/selector";
 import { EmptyState } from "./EmptyState";
 
@@ -46,6 +46,14 @@ function PhotoTile({ photo, index }: { photo: Photo; index: number }) {
   const isFocused = usePhotoStore((state) => state.focusedIndex === index);
   const status = usePhotoStore((state) => state.statuses)[photo.id];
 
+  // Same as pressing P / X (useCullKeys): focus this tile, mark it, move on.
+  // stopPropagation so the tile's own onClick doesn't pull focus back here.
+  const mark = (e: MouseEvent, next: Status) => {
+    e.stopPropagation();
+    setFocus(index);
+    markAndAdvance(next);
+  };
+
   let statusClass = "bg-zinc-400";
 
   if (status === "pick") {
@@ -73,9 +81,28 @@ function PhotoTile({ photo, index }: { photo: Photo; index: number }) {
       <div className="relative min-h-0 flex-1">
         <Thumb photo={photo} />
       </div>
-      <div
-        className={`h-1 w-3/4 shrink-0 self-center rounded-full transition-colors ${statusClass}`}
-      />
+      {/* Status bar. On phone-size screens (no P / X keys) it gets ✕ and ✓. */}
+      <div className="flex w-3/4 shrink-0 items-center gap-2 self-center max-sm:w-full">
+        <button
+          type="button"
+          aria-label="Reject"
+          onClick={(e) => mark(e, "reject")}
+          className="hidden size-6 place-items-center rounded-full bg-zinc-800 text-xs font-bold text-red-400 max-sm:grid!"
+        >
+          ✕
+        </button>
+        <div
+          className={`h-1 flex-1 shrink-0  rounded-full transition-colors ${statusClass}`}
+        />
+        <button
+          type="button"
+          aria-label="Pick"
+          onClick={(e) => mark(e, "pick")}
+          className="hidden size-6 place-items-center rounded-full bg-zinc-800 text-xs font-bold text-green-400 max-sm:grid!"
+        >
+          ✓
+        </button>
+      </div>
     </div>
   );
 }

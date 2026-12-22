@@ -7,7 +7,6 @@ import { selectVisiblePhotos } from "./store/selector";
 import { ExportButton } from "./components/ExportButton";
 import { InfoPopover } from "./components/InfoPopover";
 import { PerfModal } from "./components/PerfModal";
-import { MobileCullBar } from "./components/MobileCullBar";
 
 function App() {
   const total = usePhotoStore((state) => state.photos.length);
@@ -50,8 +49,6 @@ function App() {
       <main className="flex-1 overflow-auto">
         <PhotoGrid />
       </main>
-      {/* Pick / Reject buttons for phones (no keyboard there). */}
-      {total > 0 && <MobileCullBar />}
       <ToastContainer />
     </div>
   );
