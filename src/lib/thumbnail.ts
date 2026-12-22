@@ -1,4 +1,5 @@
 import type { ThumbJob, ThumbResult } from "../types";
+import { recordPoolIdle, recordThumb } from "../store/usePerfStore";
 
 // Creates and manages multiple Web Workers based on the pool size.
 // Uses queue, idle, and inFlight to manage pending jobs, available workers,
@@ -10,7 +11,8 @@ import type { ThumbJob, ThumbResult } from "../types";
 type Listener = (url: string) => void;
 
 // Limit the worker pool to 1–4 workers based on available CPU cores.
-const POOL_SIZE = Math.min(
+// Exported so the perf modal can say how many workers ran in parallel.
+export const POOL_SIZE = Math.min(
   4,
   Math.max(1, (navigator.hardwareConcurrency ?? 4) - 1),
 );
@@ -48,7 +50,10 @@ for (let i = 0; i < POOL_SIZE; i++) {
   idle.push(worker);
 }
 
-function handleResult(worker: Worker, { id, blob }: ThumbResult) {
+function handleResult(worker: Worker, { id, blob, stats }: ThumbResult) {
+  // Hand the worker's timing numbers to the perf store.
+  if (stats) recordThumb(stats);
+
   // Remove the completed photo ID from the processing set.
   inFlight.delete(id);
   // Make the completed worker available for another thumbnail job.
@@ -69,6 +74,11 @@ function handleResult(worker: Worker, { id, blob }: ThumbResult) {
 
   listeners.delete(id);
   pump();
+
+  // Nothing waiting and nothing running: every tile on screen has its
+  // thumbnail. The perf store treats the first time this happens as
+  // "first screen ready".
+  if (queue.length === 0 && inFlight.size === 0) recordPoolIdle();
 }
 
 // Assign pending thumbnail jobs to any available workers.

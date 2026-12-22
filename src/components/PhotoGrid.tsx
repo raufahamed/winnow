@@ -56,6 +56,8 @@ function PhotoTile({ photo, index }: { photo: Photo; index: number }) {
 
   return (
     <div
+      // Marker so the perf modal can count how many tiles are really rendered.
+      data-tile
       onClick={() => setFocus(index)}
       className={`group flex aspect-square flex-col gap-2 overflow-hidden rounded bg-zinc-900 p-2 transition-colors duration-150 hover:bg-zinc-800  ${isFocused ? "ring-2 ring-zinc-500 ring-inset" : ""}`}
     >
@@ -154,7 +156,8 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
 
   return (
     // Main scrollable container.
-    <div ref={scrollRef} className="h-full overflow-auto">
+    // data-photo-grid lets the perf modal count the page elements inside the grid.
+    <div ref={scrollRef} data-photo-grid className="h-full overflow-auto">
       {/* Wait until the container width is measured before rendering the grid. */}
       {width > 0 && (
         // This container represents the full height of the grid,

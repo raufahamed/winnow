@@ -2,16 +2,25 @@ import type { ChangeEvent } from "react";
 import { setPhotos } from "../store/actions";
 import { filesToPhotos, multiplyPhotos } from "../lib/photos";
 import { toast } from "pure-raw-ui";
+import { endImport, startImport } from "../store/usePerfStore";
 
 export function OpenFolderButton() {
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files) return;
+
+    // Start the perf stopwatch (and reset the numbers from the last import).
+    startImport();
+
     //  to just test we are doing this
     const stress = Number(
       new URLSearchParams(location.search).get("stress") ?? 1,
     );
-    setPhotos(multiplyPhotos(filesToPhotos(files), stress));
+    const photos = multiplyPhotos(filesToPhotos(files), stress);
+    setPhotos(photos);
+
+    // Stop the stopwatch: this is how long reading and sorting the files took.
+    endImport(photos.length);
     toast({
       message: "imported the images successfully!!",
       type: "success",

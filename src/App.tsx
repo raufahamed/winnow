@@ -6,6 +6,7 @@ import { ToastContainer, Typography } from "pure-raw-ui";
 import { selectVisiblePhotos } from "./store/selector";
 import { ExportButton } from "./components/ExportButton";
 import { InfoPopover } from "./components/InfoPopover";
+import { PerfModal } from "./components/PerfModal";
 
 function App() {
   const total = usePhotoStore((state) => state.photos.length);
@@ -21,6 +22,10 @@ function App() {
           {total > 0 && (
             <>
               <InfoPopover />
+              {/* ⚡ button that opens the performance numbers for this import */}
+              <div className="max-sm:hidden">
+                <PerfModal />
+              </div>
 
               <span className="whitespace-nowrap rounded-full bg-zinc-800/80 px-2.5 py-1 tabular-nums">
                 <Typography

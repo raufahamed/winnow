@@ -11,6 +11,9 @@ self.onmessage = async (e: MessageEvent<ThumbJob>) => {
   // Extract the photo ID and original File from the received message.
   const { id, file } = e.data;
 
+  // Start a stopwatch: we report how long this photo took to the perf modal.
+  const startedAt = performance.now();
+
   try {
     // 1. Decode the original once, applying EXIF rotation, to learn its real size.
     const full = await createImageBitmap(file, {
@@ -32,6 +35,11 @@ self.onmessage = async (e: MessageEvent<ThumbJob>) => {
       resizeHeight: height,
       resizeQuality: "high",
     });
+
+    // Remember the original size before freeing it: the perf modal uses it to
+    // show how much memory full-size images would need.
+    const srcW = full.width;
+    const srcH = full.height;
 
     // Free the full-size decode right away: it can be ~100 MB for a 24 MP photo.
     full.close();
@@ -55,7 +63,15 @@ self.onmessage = async (e: MessageEvent<ThumbJob>) => {
 
     // Send the generated thumbnail back to the main thread.
     // The ID helps identify which original photo this thumbnail belongs to.
-    self.postMessage({ id, blob } satisfies ThumbResult);
+    // Stop the stopwatch and send the numbers along with the thumbnail.
+    const stats = {
+      ms: performance.now() - startedAt,
+      srcW,
+      srcH,
+      w: width,
+      h: height,
+    };
+    self.postMessage({ id, blob, stats } satisfies ThumbResult);
   } catch (err) {
     // If thumbnail generation fails, send the error back to the main thread.
     self.postMessage({ id, error: String(err) } satisfies ThumbResult);

@@ -1,4 +1,5 @@
 import { OpenFolderButton } from "./OpenFolderButton";
+import { SampleButtons } from "./SampleButtons";
 
 // Shared props for the small line icons below (Lucide-style, 24×24).
 const iconProps = {
@@ -90,7 +91,11 @@ export function EmptyState() {
           Pick the keepers, reject the rest, export each group.
         </p>
 
-        <OpenFolderButton />
+        {/* Main action + built-in samples. */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <OpenFolderButton />
+          <SampleButtons />
+        </div>
 
         <ul className="mt-8 grid w-full gap-3 text-left sm:grid-cols-2">
           {FEATURES.map((f) => (
