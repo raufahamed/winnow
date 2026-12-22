@@ -87,19 +87,34 @@ export function ExportButton() {
       {createPortal(
         <>
           <Dialog.Overlay />
-          <Dialog.Content aria-label="Export photos">
+          <Dialog.Content
+            aria-label="Export photos"
+            __unsafeClassName={[
+              // Fit narrow screens: 1rem gap on each side, tighter padding,
+              // and scroll inside the modal if the screen is short.
+              "[--dialog-width:28rem]",
+              "[--dialog-max-width:calc(100vw-2rem)]",
+              "[--dialog-padding:16px]",
+              "sm:[--dialog-padding:20px]",
+              "max-h-[85dvh] overflow-y-auto",
+            ].join(" ")}
+          >
             <Dialog.Close aria-label="Close" disabled={busy}>
               ✕
             </Dialog.Close>
 
-            <Typography as="h2" variant="subtitle1" weight="semibold">
-              Export photos
-            </Typography>
-            <Typography variant="body2" color="secondary">
-              Pick one or more groups to copy into a folder.
-            </Typography>
+            {/* pr-8 keeps the title clear of the close button. */}
+            <div className="pr-8">
+              <Typography as="h2" variant="subtitle1" weight="semibold">
+                Export photos
+              </Typography>
+              <Typography variant="body2" color="secondary">
+                Pick one or more groups to copy into a folder.
+              </Typography>
+            </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            {/* One column on phones so labels like "Unmarked · 1,234" don't wrap. */}
+            <div className="mt-4 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
               {GROUPS.map((group) => {
                 const on = selected.has(group.value);
                 return (
@@ -124,7 +139,9 @@ export function ExportButton() {
               </Button>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            {/* Phones: full-width buttons stacked, main action on top.
+                Larger screens: side by side on the right. */}
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end *:max-sm:w-full">
               <Button
                 variant="ghost"
                 disabled={busy}
