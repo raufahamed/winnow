@@ -23,9 +23,7 @@ function App() {
             <>
               <InfoPopover />
               {/* ⚡ button that opens the performance numbers for this import */}
-              <div className="max-sm:hidden">
-                <PerfModal />
-              </div>
+              <PerfModal />
 
               <span className="whitespace-nowrap rounded-full bg-zinc-800/80 px-2.5 py-1 tabular-nums">
                 <Typography

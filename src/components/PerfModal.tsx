@@ -7,12 +7,12 @@ import {
   type BenchmarkResult,
 } from "../lib/benchmark";
 import { POOL_SIZE } from "../lib/thumbnail";
-import { usePerfStore } from "../store/usePerfStore";
+import { setPerfModalOpen, usePerfStore } from "../store/usePerfStore";
 import { usePhotoStore } from "../store/usePhotoStore";
 
 // Shows real numbers measured during the current import, a comparison with an
 // unoptimized grid, and an optional benchmark. Opened from the ⚡ button in
-// the header; it never opens by itself.
+// the header, and opens by itself when an import finishes.
 
 /** 420 → "420 ms", 3200 → "3.2 s"; null (not measured yet) → "…" */
 function fmtMs(ms: number | null) {
@@ -139,12 +139,15 @@ function BenchBar({
 // ---------- the modal ----------
 
 export function PerfModal() {
-  const [open, setOpen] = useState(false);
+  // Open state lives in the store: endImport() flags an open even before
+  // this component has mounted (it only renders once photos exist).
+  const open = usePerfStore((s) => s.modalOpen);
   const perf = usePerfStore();
   const photos = usePhotoStore((s) => s.photos);
 
-  // Tiles that really exist in the page right now. Measured each time the
-  // modal opens; one frame later, so the grid has finished painting.
+  // Tiles that really exist in the page right now. Counted one frame after
+  // the modal opens, and again whenever a thumbnail finishes: when the modal
+  // opens right after an import the grid may not have painted yet.
   const [renderedTiles, setRenderedTiles] = useState(0);
   useEffect(() => {
     if (!open) return;
@@ -152,7 +155,7 @@ export function PerfModal() {
       setRenderedTiles(document.querySelectorAll("[data-tile]").length),
     );
     return () => cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, perf.done]);
 
   // Benchmark result, tagged with the import it ran on so it disappears
   // when a new folder is opened.
@@ -181,7 +184,7 @@ export function PerfModal() {
   const speedup = result ? result.mainThreadMs / result.workersMs : 0;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setPerfModalOpen}>
       <Dialog.Trigger variant="secondary" size="small" aria-label="Performance">
         <span aria-hidden="true">⚡</span>
         <span className="max-sm:hidden"> Perf</span>

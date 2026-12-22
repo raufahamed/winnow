@@ -10,6 +10,7 @@ interface PerfState {
   firstThumbMs: number | null; // import start → first thumbnail ready
   done: number; // thumbnails generated in this import
   totalThumbMs: number; // sum of every worker job's time (for the average)
+  modalOpen: boolean; // perf modal visibility; endImport() opens it
 }
 
 export const usePerfStore = create<PerfState>()(() => ({
@@ -19,7 +20,12 @@ export const usePerfStore = create<PerfState>()(() => ({
   firstThumbMs: null,
   done: 0,
   totalThumbMs: 0,
+  modalOpen: false,
 }));
+
+export function setPerfModalOpen(open: boolean) {
+  usePerfStore.setState({ modalOpen: open });
+}
 
 // When the current import started (a performance.now() timestamp).
 let importStartedAt = 0;
@@ -42,6 +48,7 @@ export function endImport(photoCount: number) {
   usePerfStore.setState({
     photoCount,
     importMs: performance.now() - importStartedAt,
+    modalOpen: photoCount > 0,
   });
 }
 
