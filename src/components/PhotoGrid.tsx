@@ -4,9 +4,9 @@ import { useEffect, useRef } from "react";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { usePhotoStore } from "../store/usePhotoStore";
 import type { Photo } from "../types";
-import { OpenFolderButton } from "./OpenFolderButton";
 
 const MIN_TILE = 160;
+const MAX_COLUMNS = 5;
 const GAP = 4;
 const PADDING = 4;
 
@@ -14,6 +14,7 @@ import { useThumbnail } from "../hooks/useThumbnail";
 import { useCullKeys } from "../hooks/useCullKey";
 import { setFocus } from "../store/actions";
 import { selectVisiblePhotos } from "../store/selector";
+import { EmptyState } from "./EmptyState";
 
 function Thumb({ photo }: { photo: Photo }) {
   const url = useThumbnail(photo);
@@ -77,44 +78,6 @@ function PhotoTile({ photo, index }: { photo: Photo; index: number }) {
   );
 }
 
-function EmptyState() {
-  return (
-    <div className="grid h-full place-items-center p-6">
-      <div className="flex max-w-sm flex-col items-center text-center">
-        <div className="mb-5 grid size-14 place-items-center rounded-2xl bg-zinc-900 ring-1 ring-zinc-800">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-            className="size-7 text-zinc-400"
-          >
-            <rect x="3" y="4" width="18" height="16" rx="2.5" />
-            <circle cx="9" cy="10" r="1.75" />
-            <path d="m21 16-5-5-8 8" />
-          </svg>
-        </div>
-        <Typography
-          as="h2"
-          variant="subtitle1"
-          weight="semibold"
-          color="tertiary"
-        >
-          Open a folder to start culling
-        </Typography>
-        <Typography
-          variant="body2"
-          color="secondary"
-          __unsafeClassName="mt-1.5 mb-6"
-        >
-          Photos stay on your device. Nothing is uploaded.
-        </Typography>
-        <OpenFolderButton />
-      </div>
-    </div>
-  );
-}
 function VirtualGrid({ photos }: { photos: Photo[] }) {
   "use no memo";
 
@@ -129,9 +92,10 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
 
   // Calculate how many columns can fit while keeping each tile at least MIN_TILE wide.
   // Add GAP because the number of gaps is always one less than the number of columns.
-  const columns = Math.max(
-    1,
-    Math.floor((innerWidth + GAP) / (MIN_TILE + GAP)),
+  // Capped at MAX_COLUMNS so big screens get larger tiles instead of more of them.
+  const columns = Math.min(
+    MAX_COLUMNS,
+    Math.max(1, Math.floor((innerWidth + GAP) / (MIN_TILE + GAP))),
   );
 
   // Divide the remaining space equally between all columns after accounting for gaps.
