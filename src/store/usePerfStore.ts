@@ -10,7 +10,8 @@ interface PerfState {
   firstThumbMs: number | null; // import start → first thumbnail ready
   done: number; // thumbnails generated in this import
   totalThumbMs: number; // sum of every worker job's time (for the average)
-  modalOpen: boolean; // perf modal visibility; endImport() opens it
+  modalOpen: boolean; // perf modal visibility
+  modalPending: boolean; // open the modal once the first batch of thumbnails is done
 }
 
 export const usePerfStore = create<PerfState>()(() => ({
@@ -21,6 +22,7 @@ export const usePerfStore = create<PerfState>()(() => ({
   done: 0,
   totalThumbMs: 0,
   modalOpen: false,
+  modalPending: false,
 }));
 
 export function setPerfModalOpen(open: boolean) {
@@ -48,8 +50,16 @@ export function endImport(photoCount: number) {
   usePerfStore.setState({
     photoCount,
     importMs: performance.now() - importStartedAt,
-    modalOpen: photoCount > 0,
+    modalPending: photoCount > 0,
   });
+}
+
+/** Called by the thumbnail pool when it has no queued or running jobs. */
+export function onThumbsIdle() {
+  const s = usePerfStore.getState();
+  if (s.modalPending && s.done > 0) {
+    usePerfStore.setState({ modalPending: false, modalOpen: true });
+  }
 }
 
 /**

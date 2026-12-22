@@ -1,5 +1,9 @@
 import type { ThumbJob, ThumbResult } from "../types";
-import { recordThumb, usePerfStore } from "../store/usePerfStore";
+import {
+  onThumbsIdle,
+  recordThumb,
+  usePerfStore,
+} from "../store/usePerfStore";
 
 // Creates and manages multiple Web Workers based on the pool size.
 // Uses queue, idle, and inFlight to manage pending jobs, available workers,
@@ -80,6 +84,9 @@ function handleResult(worker: Worker, { id, blob, ms }: ThumbResult) {
 
   listeners.delete(id);
   pump();
+
+  // Every visible tile has its thumbnail (or failed): nothing queued, nothing running.
+  if (queue.length === 0 && inFlight.size === 0) onThumbsIdle();
 }
 
 // Assign pending thumbnail jobs to any available workers.

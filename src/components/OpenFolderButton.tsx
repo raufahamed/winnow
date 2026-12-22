@@ -2,11 +2,7 @@ import type { ChangeEvent } from "react";
 import { setPhotos } from "../store/actions";
 import { filesToPhotos, multiplyPhotos } from "../lib/photos";
 import { toast } from "pure-raw-ui";
-import {
-  endImport,
-  setPerfModalOpen,
-  startImport,
-} from "../store/usePerfStore";
+import { endImport, startImport } from "../store/usePerfStore";
 
 export function OpenFolderButton() {
   function handleChange(e: ChangeEvent<HTMLInputElement>) {
@@ -32,7 +28,6 @@ export function OpenFolderButton() {
       position: "bottom-center",
     });
     e.target.value = "";
-    setPerfModalOpen(true);
   }
 
   return (
