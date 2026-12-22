@@ -156,8 +156,7 @@ function VirtualGrid({ photos }: { photos: Photo[] }) {
 
   return (
     // Main scrollable container.
-    // data-photo-grid lets the perf modal count the page elements inside the grid.
-    <div ref={scrollRef} data-photo-grid className="h-full overflow-auto">
+    <div ref={scrollRef} className="h-full overflow-auto">
       {/* Wait until the container width is measured before rendering the grid. */}
       {width > 0 && (
         // This container represents the full height of the grid,

@@ -1,261 +1,384 @@
 import { Button, Dialog, Typography } from "pure-raw-ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { runBaseline } from "../lib/baseline";
-import { POOL_SIZE } from "../lib/thumbnail";
 import {
-  decodeSamples,
-  setBaseline,
-  setPerfModalOpen,
-  usePerfStore,
-  withoutLongTaskTracking,
-} from "../store/usePerfStore";
+  BENCHMARK_SIZE,
+  runBenchmark,
+  type BenchmarkResult,
+} from "../lib/benchmark";
+import { POOL_SIZE } from "../lib/thumbnail";
+import { usePerfStore } from "../store/usePerfStore";
 import { usePhotoStore } from "../store/usePhotoStore";
 
-// Shows how fast this import was, next to an estimate of how slow it would be
-// without Web Workers and without a virtualized grid.
-//
-// "Winnow" numbers are measured live. "Without" numbers are estimates: we
-// measure a small sample and multiply by the photo count, because really
-// doing it for thousands of photos would freeze or crash the tab.
+// Shows real numbers measured during the current import, a comparison with an
+// unoptimized grid, and an optional benchmark. Opened from the ⚡ button in
+// the header; it never opens by itself.
 
-// ---------- small formatting helpers ----------
-
-/** 420 → "420 ms", 3200 → "3.2 s", 95000 → "1.6 min" */
+/** 420 → "420 ms", 3200 → "3.2 s"; null (not measured yet) → "…" */
 function fmtMs(ms: number | null) {
   if (ms === null) return "…";
   if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
-  return `${(ms / 60_000).toFixed(1)} min`;
+  return `${(ms / 1000).toFixed(1)} s`;
 }
 
-/** Bytes → "12 MB" / "3.4 GB" */
-function fmtBytes(bytes: number) {
-  if (bytes < 1e9) return `${Math.round(bytes / 1e6).toLocaleString()} MB`;
-  return `${(bytes / 1e9).toFixed(1)} GB`;
-}
+const fmtNum = (n: number) => n.toLocaleString();
 
-const fmtNum = (n: number) => Math.round(n).toLocaleString();
+/** How much smaller `part` is than `total`, as a whole percentage. */
+const reductionPct = (part: number, total: number) =>
+  total === 0 ? 0 : Math.round((1 - part / total) * 100);
 
-/** The value below which 95% of samples fall ("the slow 5% start here"). */
-function p95(samples: number[]) {
-  if (samples.length === 0) return 0;
-  const sorted = [...samples].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
-}
+// ---------- small building blocks ----------
 
-/** Counts what's really in the page right now: grid elements and tiles. */
-function countGridElements() {
-  const grid = document.querySelector("[data-photo-grid]");
-  return {
-    elements: grid?.getElementsByTagName("*").length ?? 0,
-    tiles: grid?.querySelectorAll("[data-tile]").length ?? 0,
-  };
-}
-
-// ---------- layout pieces ----------
-
-function Stat({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
+/** Small uppercase heading above each section. */
+function SectionTitle({ children }: { children: string }) {
   return (
-    <div className="rounded-lg bg-zinc-900 p-3 ring-1 ring-zinc-800">
+    <h3 className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+      {children}
+    </h3>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-zinc-800/50 p-3 ring-1 ring-white/10">
       <div className="text-xs text-zinc-400">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold tabular-nums text-zinc-50">
+      <div className="mt-1 text-lg font-semibold tabular-nums text-zinc-50">
         {value}
       </div>
-      {hint && <div className="text-xs text-zinc-500">{hint}</div>}
     </div>
   );
 }
 
-function Row({
+/**
+ * One comparison row. `pct` (when given) draws a bar showing how much of the
+ * unoptimized amount Winnow actually used, plus a "% fewer" badge.
+ */
+function CompareRow({
   label,
-  ours,
-  without,
+  description,
+  winnow,
+  unoptimized,
+  part,
+  total,
 }: {
   label: string;
-  ours: ReactNode;
-  without: ReactNode;
+  description: string; // plain-words explanation shown under the label
+  winnow: string;
+  unoptimized: string;
+  part?: number;
+  total?: number;
+}) {
+  const hasRatio = part !== undefined && total !== undefined && total > 0;
+  return (
+    <div className="py-3">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-medium text-zinc-200">{label}</span>
+        <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+          <span className="font-semibold text-emerald-300">{winnow}</span>
+          <span className="text-zinc-500">vs</span>
+          <span className="text-zinc-300">{unoptimized}</span>
+        </span>
+      </div>
+      <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
+        {description}
+      </p>
+      {hasRatio && (
+        <div className="mt-2 flex items-center gap-2">
+          {/* Track = everything the unoptimized grid would do;
+              fill = the share Winnow actually did. */}
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-700/70">
+            <div
+              className="h-full rounded-full bg-emerald-400"
+              style={{ width: `${Math.max(1, (part / total) * 100)}%` }}
+            />
+          </div>
+          <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+            {reductionPct(part, total)}% fewer
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A benchmark bar: width is this run's time relative to the slower run.
+ * `ms` is null before the benchmark has run: shows "—" and an empty bar.
+ */
+function BenchBar({
+  label,
+  ms,
+  slowest,
+  fast,
+}: {
+  label: string;
+  ms: number | null;
+  slowest: number;
+  fast: boolean;
 }) {
   return (
-    <tr className="border-t border-zinc-800">
-      <th scope="row" className="py-2 pr-3 text-left font-normal text-zinc-300">
-        {label}
-      </th>
-      <td className="py-2 pr-3 text-right font-medium tabular-nums text-emerald-300">
-        {ours}
-      </td>
-      <td className="py-2 text-right font-medium tabular-nums text-rose-300">
-        {without}
-      </td>
-    </tr>
+    <div>
+      <div className="flex justify-between gap-3 text-xs">
+        <span className="text-zinc-300">{label}</span>
+        <span
+          className={`font-medium tabular-nums ${fast ? "text-emerald-300" : "text-zinc-400"}`}
+        >
+          {ms === null ? "—" : fmtMs(ms)}
+        </span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-zinc-700/70">
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ${fast ? "bg-emerald-400" : "bg-zinc-500"}`}
+          style={{ width: ms === null ? 0 : `${(ms / slowest) * 100}%` }}
+        />
+      </div>
+    </div>
   );
 }
 
 // ---------- the modal ----------
 
 export function PerfModal() {
+  const [open, setOpen] = useState(false);
   const perf = usePerfStore();
   const photos = usePhotoStore((s) => s.photos);
-  const [running, setRunning] = useState(false);
-  const [dom, setDom] = useState({ elements: 0, tiles: 0 });
 
-  // Each time the modal opens, take a snapshot of what's in the page.
-  // requestAnimationFrame waits one frame so the grid is fully painted.
+  // Tiles that really exist in the page right now. Measured each time the
+  // modal opens; one frame later, so the grid has finished painting.
+  const [renderedTiles, setRenderedTiles] = useState(0);
   useEffect(() => {
-    if (!perf.modalOpen) return;
-    const frame = requestAnimationFrame(() => setDom(countGridElements()));
+    if (!open) return;
+    const frame = requestAnimationFrame(() =>
+      setRenderedTiles(document.querySelectorAll("[data-tile]").length),
+    );
     return () => cancelAnimationFrame(frame);
-  }, [perf.modalOpen]);
+  }, [open]);
 
-  const n = perf.photoCount;
-  const avgDecode = perf.done ? perf.totalDecodeMs / perf.done : 0;
+  // Benchmark result, tagged with the import it ran on so it disappears
+  // when a new folder is opened.
+  const [bench, setBench] = useState<
+    (BenchmarkResult & { importId: number }) | null
+  >(null);
+  const [running, setRunning] = useState(false);
+  const result = bench?.importId === perf.importId ? bench : null;
 
-  // Average pixels per photo × 4 bytes (red, green, blue, alpha) = memory one
-  // decoded image takes. Times n = memory for every photo at once.
-  const avgSrcBytes = perf.done ? (perf.srcPixels / perf.done) * 4 : 0;
-  const avgThumbBytes = perf.done ? (perf.thumbPixels / perf.done) * 4 : 0;
-
-  // Page elements one tile needs, so we can estimate "all tiles at once".
-  const perTile = dom.tiles ? dom.elements / dom.tiles : 0;
-
-  const base = perf.baseline;
-
-  async function onRunBaseline() {
+  async function onRunBenchmark() {
     setRunning(true);
     try {
-      // The test freezes the page on purpose: keep that out of Winnow's
-      // own "Page frozen" number.
-      setBaseline(await withoutLongTaskTracking(() => runBaseline(photos)));
+      const importId = perf.importId;
+      const r = await runBenchmark(photos.map((p) => p.file));
+      setBench({ ...r, importId });
     } finally {
       setRunning(false);
     }
   }
 
+  const total = perf.photoCount;
+  const avgThumbMs = perf.done ? perf.totalThumbMs / perf.done : null;
+
+  // For the benchmark bars: the slower run fills the whole bar.
+  const slowest = result ? Math.max(result.workersMs, result.mainThreadMs) : 0;
+  const speedup = result ? result.mainThreadMs / result.workersMs : 0;
+
   return (
-    <Dialog open={perf.modalOpen} onOpenChange={setPerfModalOpen}>
-      {/* Header button. Shows the "first screen ready" time once known. */}
+    <Dialog open={open} onOpenChange={setOpen}>
       <Dialog.Trigger variant="secondary" size="small" aria-label="Performance">
         <span aria-hidden="true">⚡</span>
-        <span className="tabular-nums max-sm:hidden">
-          {" "}
-          {fmtMs(perf.firstScreenMs)}
-        </span>
+        <span className="max-sm:hidden"> Perf</span>
       </Dialog.Trigger>
 
       {/* Same portal pattern as ExportButton: render on top of everything. */}
       {createPortal(
         <>
-          <Dialog.Overlay />
-          <Dialog.Content aria-label="Performance">
+          {/* pure-raw-ui styles its dialog with CSS variables set on :root
+              (e.g. --dialog-bg: #fff). A plain `bg-zinc-950` class doesn't
+              beat that, so we set those same variables on the elements
+              instead: a variable set on an element wins over :root. */}
+
+          {/* Darker, blurred backdrop so the modal stands out. */}
+          <Dialog.Overlay __unsafeClassName="[--dialog-overlay-bg:rgb(0_0_0/0.6)] backdrop-blur-sm" />
+
+          <Dialog.Content
+            aria-label="Performance"
+            __unsafeClassName={[
+              // Dark theme, via the library's own variables. Dialog.Close
+              // sits inside Content, so it picks up the close-* ones too.
+              "[--dialog-bg:var(--color-zinc-900)]",
+              "[--dialog-border-color:var(--color-zinc-700)]",
+              "[--dialog-shadow:0_24px_60px_rgb(0_0_0/0.5)]",
+              "[--dialog-border-radius:16px]",
+              "[--dialog-padding:20px]",
+              "[--dialog-width:32rem]",
+              "[--dialog-max-width:calc(100vw-2rem)]",
+              "[--dialog-close-color:var(--color-zinc-400)]",
+              "[--dialog-close-hover-bg:var(--color-zinc-700)]",
+              "[--dialog-close-hover-color:var(--color-zinc-100)]",
+              // Scroll inside the modal on short (phone) screens.
+              "max-h-[85dvh] overflow-y-auto text-zinc-100",
+            ].join(" ")}
+          >
             <Dialog.Close aria-label="Close">✕</Dialog.Close>
 
-            <Typography as="h2" variant="subtitle1" weight="semibold">
-              Performance
-            </Typography>
-            <Typography variant="body2" color="secondary">
-              {fmtNum(n)} photos · {POOL_SIZE} workers in parallel
-            </Typography>
-
-            {/* --- Real numbers measured during this import --- */}
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <Stat label="Files indexed" value={fmtMs(perf.importMs)} />
-              <Stat label="First thumbnail" value={fmtMs(perf.firstThumbMs)} />
-              <Stat
-                label="First screen ready"
-                value={fmtMs(perf.firstScreenMs)}
-              />
-              <Stat
-                label="Per photo (avg)"
-                value={fmtMs(avgDecode)}
-                hint={`slowest 5%: ${fmtMs(p95(decodeSamples))}`}
-              />
-              <Stat
-                label="Thumbnails made"
-                value={fmtNum(perf.done)}
-                hint="only for tiles you've scrolled to"
-              />
-              <Stat
-                label="Page frozen"
-                value={perf.longTaskSupported ? fmtMs(perf.longTaskMs) : "n/a"}
-                hint={
-                  perf.longTaskSupported
-                    ? "tasks over 50 ms"
-                    : "Chrome/Edge only"
-                }
-              />
-            </div>
-
-            {/* --- Side-by-side: what we do vs the simple approach --- */}
-            <table className="mt-5 w-full text-sm">
-              <thead>
-                <tr className="text-xs text-zinc-400">
-                  <th className="pb-2 text-left font-normal">For all photos</th>
-                  <th className="pb-2 pr-3 text-right font-normal">Winnow</th>
-                  <th className="pb-2 text-right font-normal">Without*</th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* Virtualization: only on-screen tiles exist in the page. */}
-                <Row
-                  label="Page elements"
-                  ours={fmtNum(dom.elements)}
-                  without={perTile ? fmtNum(perTile * n) : "…"}
-                />
-                {/* Thumbnails vs showing every original photo at full size. */}
-                <Row
-                  label="Image memory"
-                  ours={avgThumbBytes ? fmtBytes(avgThumbBytes * n) : "…"}
-                  without={avgSrcBytes ? fmtBytes(avgSrcBytes * n) : "…"}
-                />
-                {/* Workers split the work POOL_SIZE ways; without, one at a time. */}
-                <Row
-                  label="Make every thumbnail"
-                  ours={avgDecode ? fmtMs((avgDecode * n) / POOL_SIZE) : "…"}
-                  without={base ? fmtMs(base.avgBlockedMs * n) : "run test ↓"}
-                />
-                {/* Workers keep the main thread free; without, it's stuck. */}
-                <Row
-                  label="Page frozen meanwhile"
-                  ours={perf.longTaskSupported ? fmtMs(perf.longTaskMs) : "~0"}
-                  without={base ? fmtMs(base.avgBlockedMs * n) : "run test ↓"}
-                />
-              </tbody>
-            </table>
-
-            <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-              * Estimated: measured on a few photos, then multiplied by{" "}
-              {fmtNum(n)}. Page elements and memory assume a plain grid that
-              shows every original photo. The test below makes thumbnails on the
-              main thread, the way an app without workers would.
-            </p>
-
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <span className="text-xs text-zinc-400">
-                {base
-                  ? `Tested ${base.sampled} photos: ${fmtMs(base.avgBlockedMs)} frozen each, worst ${fmtMs(base.maxBlockedMs)}.`
-                  : "The page will freeze for a moment during the test."}
+            {/* Header */}
+            <div className="flex items-center gap-3 pr-8">
+              <span className="grid size-9 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-400/20">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="size-4"
+                >
+                  <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+                </svg>
               </span>
-              <Button
-                variant="outline"
-                size="small"
-                disabled={running || photos.length === 0}
-                onClick={onRunBaseline}
-              >
-                {running
-                  ? "Testing…"
-                  : base
-                    ? "Run again"
-                    : "Run no-workers test"}
-              </Button>
+              <div>
+                <Typography
+                  as="h2"
+                  variant="subtitle1"
+                  weight="semibold"
+                  // color="inherit" drops the library text color, so ours wins.
+                  color="inherit"
+                  __unsafeClassName="text-zinc-50"
+                >
+                  Performance
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="inherit"
+                  __unsafeClassName="block text-zinc-500"
+                >
+                  Measured live during this import
+                </Typography>
+              </div>
             </div>
+
+            {/* 1. Live numbers */}
+            <section className="mt-5">
+              <SectionTitle>Live</SectionTitle>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <Stat label="Photos imported" value={fmtNum(total)} />
+                <Stat label="Files indexed" value={fmtMs(perf.importMs)} />
+                <Stat
+                  label="First thumbnail"
+                  value={fmtMs(perf.firstThumbMs)}
+                />
+                <Stat label="Avg per thumbnail" value={fmtMs(avgThumbMs)} />
+                <Stat label="Thumbnails made" value={fmtNum(perf.done)} />
+                <Stat label="Worker pool" value={`${POOL_SIZE} workers`} />
+              </div>
+            </section>
+
+            {/* 2. Optional benchmark: real elapsed times, no extrapolation. */}
+            <section className="mt-5">
+              <SectionTitle>Benchmark</SectionTitle>
+              <div className="rounded-xl bg-zinc-800/50 p-3 ring-1 ring-white/10">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="min-w-0 flex-1 text-xs leading-relaxed text-zinc-400">
+                    Same {BENCHMARK_SIZE} photos, same thumbnail code: workers
+                    first, then the main thread.
+                  </p>
+                  {/* Accent button so the one action in the modal is obvious. */}
+                  <Button
+                    size="small"
+                    disabled={running || photos.length === 0}
+                    onClick={onRunBenchmark}
+                    // Same trick as the dialog: recolor via the library's
+                    // --button-primary-* variables (indigo → emerald).
+                    __unsafeClassName={[
+                      "[--button-primary-bg:var(--color-emerald-400)]",
+                      "[--button-primary-border:var(--color-emerald-400)]",
+                      "[--button-primary-hover:var(--color-emerald-300)]",
+                      "[--button-primary-active:var(--color-emerald-500)]",
+                      "[--button-primary-text:var(--color-zinc-950)]",
+                      "gap-1.5 rounded-lg font-semibold disabled:opacity-50",
+                    ].join(" ")}
+                  >
+                    {running ? (
+                      <span className="size-3 animate-spin rounded-full border-2 border-zinc-950/30 border-t-zinc-950" />
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        className="size-3"
+                      >
+                        <path d="M7 4v16l13-8z" />
+                      </svg>
+                    )}
+                    {running
+                      ? "Running…"
+                      : result
+                        ? "Run again"
+                        : "Run benchmark"}
+                  </Button>
+                </div>
+
+                {/* Both runs are always listed; times fill in after a run. */}
+                <div className="mt-4 space-y-3">
+                  <BenchBar
+                    label={`With workers (${POOL_SIZE} in parallel)`}
+                    ms={result?.workersMs ?? null}
+                    slowest={slowest}
+                    fast={!!result && result.workersMs <= result.mainThreadMs}
+                  />
+                  <BenchBar
+                    label="Without workers (main thread)"
+                    ms={result?.mainThreadMs ?? null}
+                    slowest={slowest}
+                    fast={!!result && result.mainThreadMs < result.workersMs}
+                  />
+                  <p className="text-xs text-zinc-500">
+                    {result
+                      ? `${result.count} photos per run · ${
+                          speedup >= 1
+                            ? `with workers was ${speedup.toFixed(1)}× faster`
+                            : `without workers was ${(1 / speedup).toFixed(1)}× faster`
+                        }`
+                      : "Not run yet."}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 3. Winnow vs. a grid that renders and processes everything up front */}
+            <section className="mt-5">
+              <SectionTitle>Winnow vs. unoptimized</SectionTitle>
+              <div className="divide-y divide-zinc-700/60 rounded-xl bg-zinc-800/50 px-3 ring-1 ring-white/10">
+                {/* Virtualization: only tiles near the screen are mounted. */}
+                <CompareRow
+                  label="Rendered tiles"
+                  description="Photo cards that exist in the page right now. Winnow only builds the ones on or near the screen, and builds the rest as you scroll."
+                  winnow={fmtNum(renderedTiles)}
+                  unoptimized={fmtNum(total)}
+                  part={renderedTiles}
+                  total={total}
+                />
+                {/* Lazy loading: thumbnails only for tiles that were shown. */}
+                <CompareRow
+                  label="Thumbnails generated"
+                  description="Small preview images made from your full-size photos. Winnow only makes one when its tile comes into view, not for every photo up front."
+                  winnow={fmtNum(perf.done)}
+                  unoptimized={fmtNum(total)}
+                  part={perf.done}
+                  total={total}
+                />
+                {/* Workers: decoding happens off the main thread. */}
+                <CompareRow
+                  label="Processing"
+                  description="Where those previews are made. Background workers leave the main thread free, so scrolling and clicks stay smooth."
+                  winnow={`${POOL_SIZE} workers`}
+                  unoptimized="main thread"
+                />
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                Unoptimized = no virtualization or lazy loading: every tile
+                rendered and every thumbnail made up front, on the main thread.
+              </p>
+            </section>
           </Dialog.Content>
         </>,
         document.body,

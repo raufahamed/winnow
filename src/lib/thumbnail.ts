@@ -1,5 +1,5 @@
 import type { ThumbJob, ThumbResult } from "../types";
-import { recordPoolIdle, recordThumb } from "../store/usePerfStore";
+import { recordThumb, usePerfStore } from "../store/usePerfStore";
 
 // Creates and manages multiple Web Workers based on the pool size.
 // Uses queue, idle, and inFlight to manage pending jobs, available workers,
@@ -26,7 +26,9 @@ const listeners = new Map<string, Set<Listener>>();
 
 // Tracks photo IDs currently being processed by workers
 // to prevent duplicate thumbnail generation.
-const inFlight = new Set<string>();
+// The value is the import the job was sent for, so the perf modal can ignore
+// results from an older import that finish after a new folder was opened.
+const inFlight = new Map<string, number>();
 
 // Stores pending thumbnail jobs until a worker becomes available.
 let queue: ThumbJob[] = [];
@@ -50,9 +52,13 @@ for (let i = 0; i < POOL_SIZE; i++) {
   idle.push(worker);
 }
 
-function handleResult(worker: Worker, { id, blob, stats }: ThumbResult) {
-  // Hand the worker's timing numbers to the perf store.
-  if (stats) recordThumb(stats);
+function handleResult(worker: Worker, { id, blob, ms }: ThumbResult) {
+  // Hand the worker's timing to the perf store, tagged with the import the
+  // job belonged to (the store drops it if that import is no longer current).
+  const importId = inFlight.get(id);
+  if (blob && ms !== undefined && importId !== undefined) {
+    recordThumb(ms, importId);
+  }
 
   // Remove the completed photo ID from the processing set.
   inFlight.delete(id);
@@ -74,11 +80,6 @@ function handleResult(worker: Worker, { id, blob, stats }: ThumbResult) {
 
   listeners.delete(id);
   pump();
-
-  // Nothing waiting and nothing running: every tile on screen has its
-  // thumbnail. The perf store treats the first time this happens as
-  // "first screen ready".
-  if (queue.length === 0 && inFlight.size === 0) recordPoolIdle();
 }
 
 // Assign pending thumbnail jobs to any available workers.
@@ -86,7 +87,7 @@ function pump() {
   while (idle.length > 0 && queue.length > 0) {
     const worker = idle.pop();
     const job = queue.pop()!;
-    inFlight.add(job.id);
+    inFlight.set(job.id, usePerfStore.getState().importId);
     // Send the photo ID and file to the selected worker.
     worker?.postMessage(job);
   }
