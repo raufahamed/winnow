@@ -21,7 +21,7 @@ function Thumb({ photo }: { photo: Photo }) {
 
   if (!url) {
     return (
-      <div className="absolute inset-0 flex">
+      <div className="absolute inset-0 flex [--skeleton-background:var(--color-zinc-800)] [--skeleton-wave-highlight:var(--color-zinc-700)]">
         <Skeleton
           variant="rectangular"
           animation="wave"
